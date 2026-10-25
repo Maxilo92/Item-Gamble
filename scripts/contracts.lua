@@ -58,6 +58,13 @@ local function researched(force)
   return n
 end
 
+-- Items, die beim Verderben etwas auslösen (Fünfbein-Eier schlüpfen als Gegner),
+-- wären als Liefermenge eine Falle
+local function hazardous(name)
+  local prototype = prototypes.item[name]
+  return prototype.spoil_to_trigger_result ~= nil
+end
+
 -- Was die Force schon herstellen kann und einen Wert hat
 local function candidates(force, taken)
   local list, seen = {}, {}
@@ -66,7 +73,7 @@ local function candidates(force, taken)
       for _, product in pairs(recipe.products) do
         local item = product.name
         if product.type == "item" and not seen[item] and not taken[item]
-          and item ~= contracts.CHEST and values.is_selectable(item) then
+          and item ~= contracts.CHEST and values.is_selectable(item) and not hazardous(item) then
           seen[item] = true
           list[#list + 1] = item
         end
@@ -194,7 +201,7 @@ local function build_rows(table_element, list)
     middle.style.vertical_spacing = 2
     middle.add({ type = "label", style = "bold_label", caption = prototype and prototype.localised_name or c.name })
     local bar = middle.add({ type = "progressbar", name = "bar" })
-    bar.style.horizontally_stretchable = true
+    bar.style.width = 220
     middle.add({ type = "label", name = "progress" })
     local reward = table_element.add({ type = "label", style = "bold_green_label",
       caption = { "item-gamble.contract-reward", format_coins(c.reward), COIN } })
@@ -253,7 +260,7 @@ function contracts.open_panel(player, chest)
     },
   })
   local inner = frame.add({ type = "frame", name = "inner", style = "inside_shallow_frame_with_padding", direction = "vertical" })
-  inner.style.width = 380
+  inner.style.minimal_width = 360
   local rows = inner.add({ type = "table", name = "rows", column_count = 4 })
   rows.style.vertical_spacing = 8
   rows.style.horizontal_spacing = 8

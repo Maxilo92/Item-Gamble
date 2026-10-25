@@ -353,6 +353,7 @@ User: „kleine Economy … Kapitalismus nach Factorio … Quests für Coins“.
 - Fenster: `relative`-Panel an `container_gui` (Anker-Name = Kiste), Zeilen nur neu gebaut, wenn sich die Auftrags-IDs ändern, sonst nur Balken/Text. Ablehnen (`utility/refresh`) ersetzt sofort. Klicks laufen über `contracts.on_click` am Anfang von `on_click` in gui.lua
 - Ausnutzbar? Coins → Items nur übers Glücksrad (~0,5 Wert pro Coin), Liefern bringt 0,8 Coins pro Wert, also kein Kreislauf
 - Headless getestet: Rezept, Registrierung, Lieferung + Bezahlung exakt, Ersatz, Teillieferung, Größen früh/spät. **Achtung beim Testen:** in Tick 0 feuern alle `on_nth_tick`-Handler. GUI nur statisch geprüft
+- 0.33.1 (Screenshot vom User): Ablehnen-Knöpfe abgeschnitten → Panel ohne feste Breite, Balken 220 px. Keine Aufträge für Items mit `spoil_to_trigger_result` (Fünfbein-Ei schlüpft als Gegner)
 - Noch offen für später: Sonderaufträge (Nester, Rakete), Markt (Stufe 2), Laden (Stufe 3)
 
 ### Arbeitsweise Cloud vs. lokal

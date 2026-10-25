@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.33.1
+Date: 2026-10-25
+  Bugfixes:
+    - The contract panel was too narrow, the reject buttons were cut off.
+    - No more contracts for items that hatch or explode when they spoil, like pentapod eggs.
+---------------------------------------------------------------------------------------------------
 Version: 0.33.0
 Date: 2026-10-25
   Features:
