@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.33.0
+Date: 2026-10-25
+  Features:
+    - Contracts: the new contract chest (unlocked with Gambling) takes on three open delivery contracts
+      per force, sized by research progress. Requested items in the chest are picked up every second
+      and paid in coins to whoever built it, at 80 % of their value (mod setting) instead of the 45 %
+      exchange rate. A fulfilled contract is replaced by a new one, a rejected one too.
+  Changes:
+    - Releases are for Factorio 2.1 only from now on.
+---------------------------------------------------------------------------------------------------
 Version: 0.32.0
 Date: 2026-10-25
   Changes:

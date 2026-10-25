@@ -11,6 +11,16 @@ data:extend({
   },
   {
     type = "double-setting",
+    name = "item-gamble-contract-rate",
+    setting_type = "runtime-global",
+    -- Besser als Einwechseln: wer liefert, was gefragt ist, verdient mehr
+    default_value = 0.8,
+    minimum_value = 0.01,
+    maximum_value = 1,
+    order = "0a",
+  },
+  {
+    type = "double-setting",
     name = "item-gamble-max-chance",
     setting_type = "runtime-global",
     default_value = 1,

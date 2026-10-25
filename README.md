@@ -1,6 +1,6 @@
 # Item Gamble
 
-Exchange items for coins, bet them on a target item and let the wheel of fortune decide. Needs Space Age, available for Factorio 2.0 and 2.1.
+Exchange items for coins, bet them on a target item and let the wheel of fortune decide. Needs Space Age, for Factorio 2.1.
 
 - **Item values:** every item gets a value computed from its recipes, raw materials and how much research it needs. Later items are worth more. Quality and freshness count. Works with items from other mods.
 - **Coins:** like chips in a casino. Put items into the exchange slot and exchange them at 45 % of their value. Coins sit on your own account (not as items) and stay there when you close the window. Coins are only good for spinning. In case you misclicked, Undo takes back the last exchange (your account can go below zero if the coins are already spent).
@@ -15,9 +15,10 @@ Exchange items for coins, bet them on a target item and let the wheel of fortune
 - **Prize area:** grows with your wins and never keeps empty rows. "Take all" moves everything to your inventory, ctrl click takes one kind.
 - **Research:** gambling unlocks with green science. The infinite research Luck raises chances by 1 % per level, but no bet gets better than 50 %.
 - **Jackpot:** one pot for all players. Every paid spin adds 1 % of its stake and can hit the whole pot, bigger stakes have better odds.
+- **Contracts:** a contract chest (unlocked with Gambling) takes on open delivery contracts, like "390 iron gear wheels". Whatever it holds and a contract asks for is picked up every second and paid in coins to whoever built the chest, at 80 % of the value instead of 45 %. Contracts grow with your research. Open the chest to see them; rejecting one brings a new one.
 - **Open it** with ALT + G or the shortcut bar once Gambling is researched.
 
-All numbers are mod settings: exchange rate, jackpot share, maximum and minimum chance, stake value factor, value per quality level, value for game progress, the share of consolation prizes and the free spin chance.
+All numbers are mod settings: exchange rate, contract rate, jackpot share, maximum and minimum chance, stake value factor, value per quality level, value for game progress, the share of consolation prizes and the free spin chance.
 
 Chat commands: `/gamble-values [search]` writes all item values to `script-output/item-gamble/values.txt`, `/gamble-recalc` (admins) recalculates them.
 

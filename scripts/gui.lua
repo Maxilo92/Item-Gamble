@@ -19,6 +19,7 @@
 -- Symbole eins weiter und der Rand springt zurück.
 
 local gamble = require("scripts.gamble")
+local contracts = require("scripts.contracts")
 local values = require("scripts.values")
 local reel = require("scripts.reel")
 local translate = require("scripts.translate")
@@ -1211,6 +1212,9 @@ local function on_click(event)
     return
   end
   local player = game.get_player(event.player_index)
+  if contracts.on_click(player, element) then
+    return
+  end
   local data = gamble.get(player.index)
   local name = element.name
   local tags = element.tags

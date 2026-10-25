@@ -344,6 +344,17 @@ User: Einwechseln großer Mengen dauert zu lange (bisher ein Stack pro Einwechse
 
 User: sieht nicht, wie viel ein Spin kostet. Knopf zeigt jetzt „Drehen: −N [coin]“ (Einsatz × Multiplikator, `spin-cost`), wie „Einwechseln: +N“. Ab hier keine 2.0-Zips mehr (User 2026-10-25)
 
+### 0.33.0: Aufträge (Wirtschaft, Stufe 1)
+
+User: „kleine Economy … Kapitalismus nach Factorio … Quests für Coins“. Vorgeschlagen: 1 Aufträge, 2 Markt mit Nachfrage (Kurse fallen beim Dumpen), 3 Laden (würde „kein Rücktausch“ aus 0.26 kippen). User: Lieferkiste, erst nur Aufträge.
+
+- `scripts/contracts.lua`: `storage.contracts[force] = {list, next_id}`, 3 offene Aufträge je Force. Kandidaten: Produkte aktiver, nicht versteckter Rezepte der Force (ohne Recycling) mit Wert. Budget `(1000 + 100 × erforschte Techs) × 0,6–1,4` Werteinheiten, Menge auf zwei geltende Stellen gerundet, Lohn = Menge × Wert × `item-gamble-contract-rate` (0,8)
+- Auftragskiste `item-gamble-contract-chest`: Stahlkiste gold getönt + Coin-Icon, Rezept Stahlkiste + 5 grüne Schaltkreise, freigeschaltet mit `item-gamble` (`contracts.unlock_existing` für alte Spielstände). `on_nth_tick(60)` holt normale Qualität ab, zahlt anteilig an `last_user` (sonst ersten Spieler der Force), erfüllt → Chat + Ersatz. Nicht Gefragtes bleibt liegen
+- Fenster: `relative`-Panel an `container_gui` (Anker-Name = Kiste), Zeilen nur neu gebaut, wenn sich die Auftrags-IDs ändern, sonst nur Balken/Text. Ablehnen (`utility/refresh`) ersetzt sofort. Klicks laufen über `contracts.on_click` am Anfang von `on_click` in gui.lua
+- Ausnutzbar? Coins → Items nur übers Glücksrad (~0,5 Wert pro Coin), Liefern bringt 0,8 Coins pro Wert, also kein Kreislauf
+- Headless getestet: Rezept, Registrierung, Lieferung + Bezahlung exakt, Ersatz, Teillieferung, Größen früh/spät. **Achtung beim Testen:** in Tick 0 feuern alle `on_nth_tick`-Handler. GUI nur statisch geprüft
+- Noch offen für später: Sonderaufträge (Nester, Rakete), Markt (Stufe 2), Laden (Stufe 3)
+
 ### Arbeitsweise Cloud vs. lokal
 
 - In der Cloud gibt es kein Factorio. Der Push erreicht den lokalen Mod-Ordner (Junction) nur nach `git pull`, danach Factorio komplett neu starten (neue Einstellungen!) und `/gamble-recalc`

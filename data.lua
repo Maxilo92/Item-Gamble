@@ -31,6 +31,7 @@ data:extend({
     icon_size = 256,
     effects = {
       { type = "nothing", effect_description = { "technology-effect.item-gamble" } },
+      { type = "unlock-recipe", recipe = "item-gamble-contract-chest" },
     },
     prerequisites = { "logistic-science-pack" },
     unit = {
@@ -65,5 +66,43 @@ data:extend({
     },
     max_level = "infinite",
     upgrade = true,
+  },
+})
+
+-- Auftragskiste: eine Stahlkiste in Gold. Was darin liegt und ein offener Auftrag
+-- verlangt, wird abgeholt und dem Erbauer in Coins bezahlt.
+local CHEST = "item-gamble-contract-chest"
+local COIN_ICON = { icon = "__base__/graphics/icons/coin.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+local TINT = { r = 1, g = 0.82, b = 0.45 }
+
+local chest = table.deepcopy(data.raw.container["steel-chest"])
+chest.name = CHEST
+chest.minable.result = CHEST
+chest.icon = nil
+chest.icons = { { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = TINT }, COIN_ICON }
+chest.picture.layers[1].tint = TINT
+chest.next_upgrade = nil
+chest.corpse = "steel-chest-remnants"
+
+local item = table.deepcopy(data.raw.item["steel-chest"])
+item.name = CHEST
+item.place_result = CHEST
+item.icon = nil
+item.icons = chest.icons
+item.order = "a[items]-c[steel-chest]-z[contract]"
+
+data:extend({
+  chest,
+  item,
+  {
+    type = "recipe",
+    name = CHEST,
+    enabled = false,
+    energy_required = 2,
+    ingredients = {
+      { type = "item", name = "steel-chest", amount = 1 },
+      { type = "item", name = "electronic-circuit", amount = 5 },
+    },
+    results = { { type = "item", name = CHEST, amount = 1 } },
   },
 })
