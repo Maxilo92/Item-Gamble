@@ -698,7 +698,11 @@ function gui.refresh(player, typing)
   -- Konto (rot im Minus) und Wechsel-Slot
   elems.balance.caption = format_coins(state.balance)
   elems.balance.style = state.balance < 0 and "bold_red_label" or "heading_2_label"
-  show_stack(elems.exchange_slot, data.exchange_inventory[1])
+  local exchange_first, exchange_count, exchange_stacks = gamble.exchange_content(data)
+  show_stack(elems.exchange_slot, exchange_first or data.exchange_inventory[1])
+  if exchange_first then
+    elems.exchange_slot.number = exchange_count
+  end
   local offer, offer_problem = gamble.exchange_offer(data)
   local exchange = elems.exchange
   exchange.visible = offer_problem == nil or offer_problem == "empty"
@@ -707,9 +711,13 @@ function gui.refresh(player, typing)
     -- Unter einem Coin (ein paar Holz) den Bruchteil zeigen, aufs Konto kommt er auch
     local shown = offer >= 1 and format_coins(offer) or string.format("%.2f", offer)
     exchange.caption = { "item-gamble.exchange-button", shown, COIN }
-    local slot = data.exchange_inventory[1]
-    local fresh = slot.spoil_percent > 0
-      and { "item-gamble.exchange-fresh", string.format("%.0f", (1 - slot.spoil_percent) * 100) } or ""
+    local spoiled = 0
+    for _, stack in ipairs(exchange_stacks) do
+      spoiled = spoiled + stack.spoil_percent * stack.count
+    end
+    spoiled = spoiled / exchange_count
+    local fresh = spoiled > 0
+      and { "item-gamble.exchange-fresh", string.format("%.0f", (1 - spoiled) * 100) } or ""
     exchange.tooltip = { "item-gamble.exchange-tooltip", string.format("%.0f", values.exchange_rate() * 100), fresh }
   else
     exchange.caption = { "item-gamble.exchange-empty" }
@@ -718,16 +726,16 @@ function gui.refresh(player, typing)
   local exchange_problem = elems.exchange_problem
   exchange_problem.visible = not exchange.visible
   if offer_problem == "no-value" then
-    local slot = data.exchange_inventory[1]
-    exchange_problem.caption = { "item-gamble.problem-exchange-no-value", rich_item(slot.name, slot.quality.name) }
+    exchange_problem.caption = { "item-gamble.problem-exchange-no-value",
+      rich_item(exchange_first.name, exchange_first.quality.name) }
   elseif offer_problem == "equipment" then
     exchange_problem.caption = { "item-gamble.problem-exchange-equipment" }
   end
-  local undo_stack, undo_coins = gamble.undo_offer(data)
+  local undo_stack, undo_coins, undo_count = gamble.undo_offer(data)
   local undo = elems.undo
   undo.enabled = undo_stack ~= nil
   if undo_stack then
-    undo.tooltip = { "item-gamble.undo-tooltip", undo_stack.count, rich_item(undo_stack.name, undo_stack.quality.name),
+    undo.tooltip = { "item-gamble.undo-tooltip", undo_count, rich_item(undo_stack.name, undo_stack.quality.name),
       format_coins(undo_coins), COIN }
   else
     undo.tooltip = { "item-gamble.undo-none" }
@@ -1212,7 +1220,7 @@ local function on_click(event)
   elseif name == NAMES.close then
     gui.close(player)
   elseif name == NAMES.exchange_slot then
-    gamble.click_slot(player, data.exchange_inventory[1], event, true)
+    gamble.click_exchange(player, data, event)
     gui.refresh(player)
   elseif name == NAMES.exchange then
     if gamble.exchange(data) then

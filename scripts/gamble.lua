@@ -246,45 +246,93 @@ function gamble.balance(data)
   return math.floor((data.coins or 0) + 1e-9)
 end
 
+-- Belegte Stacks eines Inventars: erster Stack, Gesamtmenge, alle Stacks
+local function contents(inventory)
+  local stacks, count = {}, 0
+  for i = 1, #inventory do
+    local stack = inventory[i]
+    if stack.valid_for_read then
+      stacks[#stacks + 1] = stack
+      count = count + stack.count
+    end
+  end
+  return stacks[1], count, stacks
+end
+
+-- Der Wechsel-Slot fasst eine Sorte in beliebiger Menge. Dahinter liegt ein
+-- Skript-Inventar, das bei Bedarf wächst; das Fenster zeigt es als einen Slot.
+function gamble.exchange_content(data)
+  return contents(data.exchange_inventory)
+end
+
+-- Legt amount Items (nil = alle) aus source in den Wechsel-Slot, wenn die Sorte passt
+local function exchange_put(data, source, amount)
+  local inventory = data.exchange_inventory
+  local first = contents(inventory)
+  if not source.valid_for_read or (first and not same_item(first, source)) then
+    return
+  end
+  local remaining = math.min(amount or source.count, source.count)
+  while remaining > 0 and source.valid_for_read do
+    local target
+    for i = 1, #inventory do
+      local slot = inventory[i]
+      if not slot.valid_for_read or slot.count < slot.prototype.stack_size then
+        target = slot
+        break
+      end
+    end
+    if not target then
+      inventory.resize(#inventory + 1)
+      target = inventory[#inventory]
+    end
+    local before = source.count
+    target.transfer_stack(source, remaining)
+    local moved = before - (source.valid_for_read and source.count or 0)
+    if moved <= 0 then
+      break
+    end
+    remaining = remaining - moved
+  end
+end
+gamble.exchange_put = exchange_put
+
 -- Was der Wechsel-Slot gerade einbringt: coins, problem. problem ist nil,
 -- "empty", "no-value" oder "equipment".
 function gamble.exchange_offer(data)
-  local slot = data.exchange_inventory[1]
-  if not slot.valid_for_read then
+  local first, _, stacks = gamble.exchange_content(data)
+  if not first then
     return nil, "empty"
   end
-  if has_equipment(slot) then
-    return nil, "equipment"
-  end
-  local coins = values.is_selectable(slot.name)
-    and values.coins(slot.name, slot.quality.name, slot.count, slot.spoil_percent)
-  if not coins or coins <= 0 then
-    return nil, "no-value"
+  local coins = 0
+  for _, stack in ipairs(stacks) do
+    if has_equipment(stack) then
+      return nil, "equipment"
+    end
+    local value = values.is_selectable(stack.name)
+      and values.coins(stack.name, stack.quality.name, stack.count, stack.spoil_percent)
+    if not value or value <= 0 then
+      return nil, "no-value"
+    end
+    coins = coins + value
   end
   return coins, nil
 end
 
--- Das zuletzt Eingewechselte liegt unverändert in einem eigenen Inventar
--- (data.undo_inventory), damit Rückgängig genau diese Items zurückgibt - mit ihrer
--- Frische, die dort weiterläuft wie überall sonst. Das nächste Einwechseln ersetzt es.
-local function undo_slot(data)
-  local inventory = data.undo_inventory
-  if not (inventory and inventory.valid) then
-    inventory = game.create_inventory(1)
-    data.undo_inventory = inventory
-  end
-  return inventory[1]
-end
-
 -- Wechselt den ganzen Wechsel-Slot ein. Gibt die gutgeschriebenen Coins zurück.
+-- Das Eingewechselte bleibt unverändert als data.undo_inventory liegen, damit
+-- Rückgängig genau diese Items zurückgibt - mit ihrer Frische, die dort weiterläuft
+-- wie überall sonst. Das nächste Einwechseln ersetzt es.
 function gamble.exchange(data)
   local coins = gamble.exchange_offer(data)
   if not coins then
     return nil
   end
-  local undo = undo_slot(data)
-  undo.clear()
-  undo.swap_stack(data.exchange_inventory[1])
+  if data.undo_inventory and data.undo_inventory.valid then
+    data.undo_inventory.destroy()
+  end
+  data.undo_inventory = data.exchange_inventory
+  data.exchange_inventory = game.create_inventory(1)
   data.undo_coins = coins
   data.coins = (data.coins or 0) + coins
   local stats = gamble.stats(data)
@@ -292,13 +340,18 @@ function gamble.exchange(data)
   return coins
 end
 
--- Was Rückgängig zurückgäbe: stack, coins. nil, wenn es nichts rückgängig zu machen gibt.
+-- Was Rückgängig zurückgäbe: erster Stack, coins, Gesamtmenge. nil, wenn es nichts
+-- rückgängig zu machen gibt.
 function gamble.undo_offer(data)
   local inventory = data.undo_inventory
-  if not (inventory and inventory.valid and inventory[1].valid_for_read and data.undo_coins) then
+  if not (inventory and inventory.valid and data.undo_coins) then
     return nil
   end
-  return inventory[1], data.undo_coins
+  local first, count = contents(inventory)
+  if not first then
+    return nil
+  end
+  return first, data.undo_coins, count
 end
 
 -- Letztes Einwechseln zurücknehmen: die Items zurück (in den Wechsel-Slot, ist der
@@ -306,17 +359,24 @@ end
 -- wenn sie inzwischen verspielt sind. Ein Kredit ohne Gewinn: Spielen geht erst
 -- wieder, wenn das Konto über null ist.
 function gamble.undo_exchange(player, data)
-  local stack, coins = gamble.undo_offer(data)
-  if not stack then
+  local first, coins = gamble.undo_offer(data)
+  if not first then
     return false
   end
-  local slot = data.exchange_inventory[1]
-  if not slot.valid_for_read then
-    slot.swap_stack(stack)
+  local undo = data.undo_inventory
+  if not gamble.exchange_content(data) then
+    data.exchange_inventory.destroy()
+    data.exchange_inventory = undo
   else
-    give(player, stack)
-    stack.clear()
+    for i = 1, #undo do
+      if undo[i].valid_for_read then
+        give(player, undo[i])
+        undo[i].clear()
+      end
+    end
+    undo.destroy()
   end
+  data.undo_inventory = nil
   data.undo_coins = nil
   data.coins = (data.coins or 0) - coins
   local stats = gamble.stats(data)
@@ -402,11 +462,41 @@ function gamble.click_slot(player, slot, event, accepts_input)
   end
 end
 
+-- Klick auf den Wechsel-Slot. Wie ein Slot, nur ohne Obergrenze: Ablegen kommt dazu,
+-- Aufnehmen nimmt einen Stack, Shift räumt alles ins Inventar (Shift+Rechts: halber Stack).
+function gamble.click_exchange(player, data, event)
+  local cursor = player.cursor_stack
+  if not cursor then
+    return
+  end
+  local right = event.button == defines.mouse_button_type.right
+  local first, _, stacks = gamble.exchange_content(data)
+  if event.shift then
+    if right then
+      if first then
+        gamble.click_slot(player, stacks[#stacks], event, true)
+      end
+    else
+      for _, stack in ipairs(stacks) do
+        gamble.click_slot(player, stack, event, true)
+      end
+    end
+  elseif cursor.valid_for_read then
+    if not first or same_item(first, cursor) then
+      exchange_put(data, cursor, right and 1 or nil)
+    elseif #stacks == 1 and not right then
+      first.swap_stack(cursor)
+    end
+  elseif first then
+    gamble.click_slot(player, stacks[#stacks], event, true)
+  end
+end
+
 -- Klick auf einen Slot des eigenen Inventars im Fenster, wie im Spiel:
 --   Links:        aufnehmen (der Slot wird mit der Hand markiert), ablegen, tauschen
 --   Rechts:       halben Stack aufnehmen / ein Item ablegen
 --   Shift:        Stack in den Wechsel-Slot (Shift+Rechts: die Hälfte)
---   Strg:         alle Items dieser Sorte in den Wechsel-Slot, bis der Stack voll ist
+--   Strg:         alle Items dieser Sorte in den Wechsel-Slot
 function gamble.click_inventory(player, data, index, event)
   local inventory = player.get_main_inventory()
   local cursor = player.cursor_stack
@@ -415,10 +505,9 @@ function gamble.click_inventory(player, data, index, event)
   end
   local slot = inventory[index]
   local right = event.button == defines.mouse_button_type.right
-  local exchange = data.exchange_inventory[1]
 
   if event.shift or event.control then
-    if not slot.valid_for_read or (exchange.valid_for_read and not same_item(exchange, slot)) then
+    if not slot.valid_for_read then
       return
     end
     if event.control then
@@ -426,11 +515,11 @@ function gamble.click_inventory(player, data, index, event)
       for i = 1, #inventory do
         local stack = inventory[i]
         if stack.valid_for_read and stack.name == name and stack.quality.name == quality then
-          exchange.transfer_stack(stack)
+          exchange_put(data, stack)
         end
       end
     else
-      exchange.transfer_stack(slot, right and math.ceil(slot.count / 2) or nil)
+      exchange_put(data, slot, right and math.ceil(slot.count / 2) or nil)
     end
     return
   end

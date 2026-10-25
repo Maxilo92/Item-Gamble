@@ -331,6 +331,15 @@ User (mit Screenshot von 0.29): „Zuletzt“ ist „nicht so toll“ → entfer
 - GUI: Zeile „Jackpot“ (gold, `font_color`) an der Stelle von „Zuletzt“, Tooltip mit Anteil, eigener Chance pro Dreh, letztem Gewinner; `gui.tick` frischt den Betrag alle 30 Ticks in offenen Fenstern auf. `celebrate()` bündelt Gewinn-Sounds und die Jackpot-Ansage an alle (`game.print` in Gold)
 - Screenshot zeigte: „Bester Treffer 34 × [icon]“ brach um → jetzt `[item]×34` ohne Leerzeichen
 
+### 0.31.0 / 0.31.1: Wechsel-Slot ohne Obergrenze
+
+User: Einwechseln großer Mengen dauert zu lange (bisher ein Stack pro Einwechseln).
+
+- `data.exchange_inventory` wächst per `resize` (`exchange_put`), fasst eine Sorte in beliebiger Menge. Das Fenster zeigt es als einen Slot mit der Summe (`gamble.exchange_content`). Strg-Klick im Inventar legt alle dieser Sorte hinein
+- `gamble.click_exchange`: Ablegen kommt dazu, Aufnehmen nimmt den letzten Stack, Shift räumt alles ins Inventar, Tauschen nur bei genau einem Stack
+- Einwechseln tauscht die Inventare: das Wechsel-Inventar wird `data.undo_inventory`, ein neues leeres kommt an seine Stelle. Rückgängig tauscht zurück (oder gibt ins Inventar, wenn der Slot belegt ist)
+- Headless getestet gegen 2.1.23: 5000 Platten (50 Stacks), andere Sorte abgewiesen, Angebot = Summe, Rückgängig, Teilmengen, Verderb
+
 ### Arbeitsweise Cloud vs. lokal
 
 - In der Cloud gibt es kein Factorio. Der Push erreicht den lokalen Mod-Ordner (Junction) nur nach `git pull`, danach Factorio komplett neu starten (neue Einstellungen!) und `/gamble-recalc`
