@@ -340,6 +340,10 @@ User: Einwechseln großer Mengen dauert zu lange (bisher ein Stack pro Einwechse
 - Einwechseln tauscht die Inventare: das Wechsel-Inventar wird `data.undo_inventory`, ein neues leeres kommt an seine Stelle. Rückgängig tauscht zurück (oder gibt ins Inventar, wenn der Slot belegt ist)
 - Headless getestet gegen 2.1.23: 5000 Platten (50 Stacks), andere Sorte abgewiesen, Angebot = Summe, Rückgängig, Teilmengen, Verderb
 
+### 0.32.0: Kosten auf dem Drehen-Knopf
+
+User: sieht nicht, wie viel ein Spin kostet. Knopf zeigt jetzt „Drehen: −N [coin]“ (Einsatz × Multiplikator, `spin-cost`), wie „Einwechseln: +N“. Ab hier keine 2.0-Zips mehr (User 2026-10-25)
+
 ### Arbeitsweise Cloud vs. lokal
 
 - In der Cloud gibt es kein Factorio. Der Push erreicht den lokalen Mod-Ordner (Junction) nur nach `git pull`, danach Factorio komplett neu starten (neue Einstellungen!) und `/gamble-recalc`

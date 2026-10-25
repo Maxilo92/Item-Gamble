@@ -842,6 +842,8 @@ function gui.refresh(player, typing)
     elems.spin.caption = { "item-gamble.spinning" }
   elseif free then
     elems.spin.caption = { "item-gamble.freespin", gamble.freespins_left(data) }
+  elseif stake then
+    elems.spin.caption = { "item-gamble.spin-cost", format_coins(stake * multi), COIN }
   else
     elems.spin.caption = { "item-gamble.spin" }
   end
