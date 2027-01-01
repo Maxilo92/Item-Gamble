@@ -21,6 +21,7 @@
 local gamble = require("scripts.gamble")
 local contracts = require("scripts.contracts")
 local values = require("scripts.values")
+local market = require("scripts.market")
 local reel = require("scripts.reel")
 local translate = require("scripts.translate")
 
@@ -32,6 +33,8 @@ local INVENTORY_COLUMNS = 10
 local INVENTORY_ROWS = 10    -- mehr Zeilen scrollen
 local OUTPUT_ROWS = 8        -- Gewinn-Bereich: mehr Zeilen scrollen
 local AUTOSPIN_DELAY = 60    -- Frames Pause vor einem automatischen Dreh, Zeit fürs Ergebnis
+local FLASH_FRAMES = 96      -- so lange blinkt das Gewinnfeld nach einem Treffer
+local PRICE_WIDTH = 92       -- „Preis: 150 %“, damit das Fenster nicht springt
 local PICKER_COLUMNS = 11   -- 6 Gruppen-Tabs à 75 px sind so breit wie 11 Slots
 local PICKER_ROWS = 10
 local NAMES = {
@@ -60,6 +63,7 @@ local TAGS = {
   item = "item_gamble_item",
   quality = "item_gamble_quality",
   output = "item_gamble_output_slot",
+  demand = "item_gamble_demand_slot",
 }
 
 -- Was noch fehlt: normale Schrift statt rot
@@ -267,11 +271,21 @@ local function build_window(player, data)
   local exchange_cell = slots.add({ type = "flow", direction = "horizontal" })
   exchange_cell.style.vertical_align = "center"
   local exchange = exchange_cell.add({ type = "button", name = NAMES.exchange })
-  exchange.style.minimal_width = 120
+  -- Breit genug für fünfstellige Beträge, sonst wächst das Fenster beim Einlegen
+  exchange.style.minimal_width = 168
   local exchange_problem = exchange_cell.add({ type = "label", style = "bold_red_label" })
   -- Für alle Fälle: das letzte Einwechseln zurücknehmen
   local undo = exchange_cell.add({ type = "button", name = NAMES.undo, caption = { "item-gamble.undo" } })
-  slots.add({ type = "empty-widget" })
+  undo.style.minimal_width = 80
+  local price = total()
+  price.style.minimal_width = PRICE_WIDTH
+
+  -- Nachfrage: diese Items bringen gerade mehr. Klick legt alle davon in den Wechsel-Slot.
+  local demand_label = slots.add({ type = "label", style = "caption_label", caption = { "item-gamble.demand" } })
+  local demand_icon = slots.add({ type = "empty-widget" })
+  local demand_frame = slots.add({ type = "frame", style = "slot_button_deep_frame" })
+  local demand_table = demand_frame.add({ type = "table", style = "slot_table", column_count = market.DEMANDED })
+  local demand_time = total()
 
   slots.add({ type = "label", style = "caption_label", caption = { "item-gamble.stake" } })
   coin_icon()
@@ -344,7 +358,7 @@ local function build_window(player, data)
   stats_row.style.vertical_align = "center"
   local stats = stats_row.add({ type = "label" })
   stats.style.single_line = false
-  stats.style.maximal_width = reel.VISIBLE * reel.PITCH - 32
+  stats.style.maximal_width = reel.VISIBLE * reel.PITCH + 24
   local stats_filler = stats_row.add({ type = "empty-widget" })
   stats_filler.style.horizontally_stretchable = true
   stats_row.add({
@@ -356,6 +370,7 @@ local function build_window(player, data)
   })
 
   local buttons = window.add({ type = "flow", style = "dialog_buttons_horizontal_flow" })
+  buttons.style.vertical_align = "center"
   -- Links wie der Zurück-Knopf in Vanilla-Dialogen: Gewinne ins Inventar räumen
   local take_all = buttons.add({
     type = "button",
@@ -412,6 +427,10 @@ local function build_window(player, data)
     exchange = exchange,
     exchange_problem = exchange_problem,
     undo = undo,
+    price = price,
+    demand_table = demand_table,
+    demand_time = demand_time,
+    demand_cells = { demand_label, demand_icon, demand_frame, demand_time },
     stake_slider = stake_slider,
     stake_amount = stake_amount,
     stake_total = stake_total,
@@ -655,6 +674,48 @@ local function refresh_output(data, elems)
   end
 end
 
+-- Preis als Prozent vom normalen Kurs: grün bei Nachfrage, rot wenn der Markt satt ist
+local function price_caption(factor)
+  return { "item-gamble.price", string.format("%.0f", factor * 100) },
+    factor > 1.005 and "bold_green_label" or factor < 0.995 and "bold_red_label" or "bold_label"
+end
+
+local function format_time(ticks)
+  local seconds = math.max(0, math.floor(ticks / 60))
+  return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+-- Gefragte Items und Restzeit. Gibt true zurück, wenn neu ausgelost wurde.
+local function refresh_demand(force, elems)
+  local shown = market.bonus() > 0
+  for _, cell in ipairs(elems.demand_cells) do
+    cell.visible = shown
+  end
+  if not shown then
+    return false
+  end
+  local list, left = market.demand(force)
+  elems.demand_time.caption = format_time(left)
+  elems.demand_time.tooltip = { "item-gamble.demand-time-tooltip" }
+  local signature = table.concat(list, ",")
+  if elems.demand_signature == signature then
+    return false
+  end
+  elems.demand_signature = signature
+  elems.demand_table.clear()
+  for _, name in ipairs(list) do
+    elems.demand_table.add({
+      type = "sprite-button",
+      style = "inventory_slot",
+      sprite = "item/" .. name,
+      tooltip = { "item-gamble.demand-tooltip", string.format("%.0f", market.bonus() * 100) },
+      elem_tooltip = { type = "item", name = name },
+      tags = { [TAGS.demand] = name },
+    })
+  end
+  return true
+end
+
 -- Slider und Zahl einer Mengenwahl. max nil = nichts zu wählen.
 local function show_amount(slider, field, value, max, enabled, typing)
   if max and max > 1 then
@@ -704,7 +765,7 @@ function gui.refresh(player, typing)
   if exchange_first then
     elems.exchange_slot.number = exchange_count
   end
-  local offer, offer_problem = gamble.exchange_offer(data)
+  local offer, offer_problem = gamble.exchange_offer(data, player.force)
   local exchange = elems.exchange
   exchange.visible = offer_problem == nil or offer_problem == "empty"
   exchange.enabled = offer ~= nil
@@ -719,11 +780,24 @@ function gui.refresh(player, typing)
     spoiled = spoiled / exchange_count
     local fresh = spoiled > 0
       and { "item-gamble.exchange-fresh", string.format("%.0f", (1 - spoiled) * 100) } or ""
-    exchange.tooltip = { "item-gamble.exchange-tooltip", string.format("%.0f", values.exchange_rate() * 100), fresh }
+    exchange.tooltip = { "item-gamble.exchange-tooltip",
+      string.format("%.0f", values.exchange_rate() * market.price(player.force, exchange_first.name) * 100), fresh }
   else
     exchange.caption = { "item-gamble.exchange-empty" }
     exchange.tooltip = { "item-gamble.exchange-tooltip", string.format("%.0f", values.exchange_rate() * 100), "" }
   end
+  refresh_demand(player.force, elems)
+  local price = elems.price
+  if offer then
+    local caption, style = price_caption(market.price(player.force, exchange_first.name))
+    price.caption = caption
+    price.style = style
+    price.tooltip = { "item-gamble.price-tooltip" }
+  else
+    price.caption = ""
+    price.tooltip = ""
+  end
+  price.style.minimal_width = PRICE_WIDTH
   local exchange_problem = elems.exchange_problem
   exchange_problem.visible = not exchange.visible
   if offer_problem == "no-value" then
@@ -810,6 +884,9 @@ function gui.refresh(player, typing)
   elems.result.visible = data.last ~= nil
   if data.last then
     set_label(elems.result, result_caption(data.last))
+    if data.last.jackpot then
+      elems.result.style.font_color = JACKPOT_COLOR
+    end
   end
 
   -- Statistik: was rein ging, was zurückkam, und das Verhältnis (der Hausvorteil)
@@ -1229,7 +1306,7 @@ local function on_click(event)
     gamble.click_exchange(player, data, event)
     gui.refresh(player)
   elseif name == NAMES.exchange then
-    if gamble.exchange(data) then
+    if gamble.exchange(data, player.force) then
       player.play_sound({ path = "item-move/coin" })
     end
     gui.refresh(player)
@@ -1237,6 +1314,9 @@ local function on_click(event)
     if gamble.undo_exchange(player, data) then
       player.play_sound({ path = "item-pick/coin" })
     end
+    gui.refresh(player)
+  elseif tags[TAGS.demand] then
+    gamble.exchange_all(player, data, tags[TAGS.demand])
     gui.refresh(player)
   elseif tags[TAGS.output] then
     -- Der Bereich kann seit dem Aufbau geschrumpft sein
@@ -1410,6 +1490,22 @@ local function on_location_changed(event)
   end
 end
 
+-- Nach einem Treffer blinkt das Gewinnfeld unter dem Pfeil
+local function flash(index, frames)
+  local data = storage.players[index]
+  local elems = data and data.elems
+  if frames <= 0 or not (elems and elems.window.valid) or data.spin then
+    storage.flashes[index] = nil
+    return
+  end
+  storage.flashes[index] = frames - 1
+  if frames % 8 == 0 then
+    local slot = elems.reel_slots[reel.CENTER + 1]
+    slot.style = frames % 16 == 0 and "green_slot" or "yellow_slot_button"
+    slot.style.size = reel.SLOT
+  end
+end
+
 -- Jeden Tick: laufende Walzen bewegen, fertige auszahlen. Gezählt werden eigene
 -- Frames statt Spielticks, damit ein geladener Spielstand dort weitermacht.
 function gui.tick(event)
@@ -1418,6 +1514,13 @@ function gui.tick(event)
       local elems = data.open and data.elems
       if elems and elems.window.valid and elems.jackpot and elems.jackpot.valid and gamble.jackpot_share() > 0 then
         elems.jackpot.caption = format_coins(gamble.jackpot().amount)
+      end
+      -- Restzeit der Nachfrage; nach einer neuen Auslosung ändern sich auch die Preise
+      if elems and elems.window.valid then
+        local player = game.get_player(index)
+        if player and refresh_demand(player.force, elems) then
+          gui.refresh(player)
+        end
       end
     end
   end
@@ -1451,6 +1554,10 @@ function gui.tick(event)
     end
   end
 
+  for index, frames in pairs(storage.flashes) do
+    flash(index, frames)
+  end
+
   local spins = storage.spins
   if not (spins and next(spins)) then
     return
@@ -1473,6 +1580,9 @@ function gui.tick(event)
         end
         if panel_open then
           gui.refresh(player)
+          if (result.wins or 0) > 0 then
+            storage.flashes[index] = FLASH_FRAMES
+          end
           if gamble.next_freespin(data) or data.autospin then
             storage.autospins = storage.autospins or {}
             storage.autospins[index] = AUTOSPIN_DELAY

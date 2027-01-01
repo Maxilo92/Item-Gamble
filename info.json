@@ -1,13 +1,13 @@
 {
   "name": "item-gamble",
-  "version": "0.33.1",
+  "version": "0.34.0",
   "title": "Item Gamble",
   "author": "Maxilo",
   "homepage": "https://github.com/Maxilo92/Item-Gamble",
   "factorio_version": "2.1",
-  "description": "Exchange items for coins, bet them on a target and let the wheel of fortune decide. Item values are computed from recipes and research, chances from stake and target value, with consolation prizes, free spins and a multiplier.",
+  "description": "Exchange items for coins, bet them on any item and let the wheel decide. With a market, delivery contracts, free spins and a shared jackpot. Item values are computed from recipes, other mods included.",
   "dependencies": [
     "base >= 2.1.0",
-    "space-age >= 2.1.0"
+    "? space-age >= 2.1.0"
   ]
 }

@@ -354,7 +354,20 @@ User: „kleine Economy … Kapitalismus nach Factorio … Quests für Coins“.
 - Ausnutzbar? Coins → Items nur übers Glücksrad (~0,5 Wert pro Coin), Liefern bringt 0,8 Coins pro Wert, also kein Kreislauf
 - Headless getestet: Rezept, Registrierung, Lieferung + Bezahlung exakt, Ersatz, Teillieferung, Größen früh/spät. **Achtung beim Testen:** in Tick 0 feuern alle `on_nth_tick`-Handler. GUI nur statisch geprüft
 - 0.33.1 (Screenshot vom User): Ablehnen-Knöpfe abgeschnitten → Panel ohne feste Breite, Balken 220 px. Keine Aufträge für Items mit `spoil_to_trigger_result` (Fünfbein-Ei schlüpft als Gegner)
-- Noch offen für später: Sonderaufträge (Nester, Rakete), Markt (Stufe 2), Laden (Stufe 3)
+- Noch offen für später: Sonderaufträge (Nester, Rakete), Laden (Stufe 3)
+
+### 0.34.0: Markt (Wirtschaft, Stufe 2), Grafik, ohne Space Age
+
+User: „gib item gamble das update was es verdient und gib dem eine schönere seite im mod portal“, Inhalt frei gewählt.
+
+- `scripts/market.lua`: `storage.market[force] = {supply, demand, until_tick}`. Preisfaktor `floor + (1 - floor) × e^(-level)`, bezahlt wird das Integral (Aufteilen bringt nichts), Markttiefe `4 × (1000 + 100 × Techs)` Werteinheiten, Halbwertszeit 10 min. Einstellungen `item-gamble-market-floor` (0,5) und `item-gamble-demand-bonus` (0,5, höchstens 1, damit Weiterverkauf von Gewinnen nie lohnt)
+- Nachfrage: 5 Items je Force für 15 min, davon möglichst 3, die schon produziert wurden. Zeile „Gefragt“ im Fenster, Klick legt alle davon in den Wechsel-Slot (`gamble.exchange_all`). Rückgängig nimmt auch den Preisdruck zurück (`data.undo_sale`)
+- Gemessen: 50.000 Eisenplatten auf einmal bei voller Forschung → Preis danach 77 %, im Schnitt 87 %. Gewinne zum gefragten Kurs weiterverkaufen: 0,36 Coins pro Coin
+- Aufträge und Nachfrage nur noch für hergestellte Waren (`raw` in contracts.lua, kein Grundwert)
+- Gewinnfeld blinkt (`storage.flashes`), Jackpot-Meldung golden, feste Breite für Einwechseln-Knopf und Preis
+- Grafik: `tools/graphics/coins.py` (Blender, auf dem Render-PC) + `tools/make_icons.py <Ordner>` (PIL) → Technologie, Auftragskiste, Ecksymbol Glück, Vorschaubild
+- `space-age` nur noch optional (`?`), headless mit und ohne getestet, dazu Update von einem 0.33.1-Stand und alle Fensterzustände auf Deutsch und Englisch im grafischen Client
+- Portalseite (Text + 5 Bilder): `../release-2.1/portal-item-gamble/`. Auf dem Portal lag bis dahin 0.30.0 ohne Text und Bilder
 
 ### Arbeitsweise Cloud vs. lokal
 

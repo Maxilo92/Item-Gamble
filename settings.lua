@@ -11,6 +11,27 @@ data:extend({
   },
   {
     type = "double-setting",
+    name = "item-gamble-market-floor",
+    setting_type = "runtime-global",
+    -- 1 = Preise geben nie nach
+    default_value = 0.5,
+    minimum_value = 0.05,
+    maximum_value = 1,
+    order = "0-b",
+  },
+  {
+    type = "double-setting",
+    name = "item-gamble-demand-bonus",
+    setting_type = "runtime-global",
+    -- 0 = keine Nachfrage. Höchstens 1, damit Gewinne nie mit Gewinn verkauft werden:
+    -- ein Coin bringt am Tisch im Schnitt 0,5 Wert, der bei doppeltem Kurs 0,45 Coins bringt
+    default_value = 0.5,
+    minimum_value = 0,
+    maximum_value = 1,
+    order = "0-c",
+  },
+  {
+    type = "double-setting",
     name = "item-gamble-contract-rate",
     setting_type = "runtime-global",
     -- Besser als Einwechseln: wer liefert, was gefragt ist, verdient mehr

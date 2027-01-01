@@ -4,6 +4,7 @@
 
 local values = require("scripts.values")
 local gamble = require("scripts.gamble")
+local market = require("scripts.market")
 
 local contracts = {}
 
@@ -25,7 +26,7 @@ local function format_coins(v)
   local text = string.format("%d", math.floor(v + 1e-9))
   local grouped
   repeat
-    text, grouped = text:gsub("^(-?%d+)(%d%d%d)", "%1.%2")
+    text, grouped = text:gsub("^(-?%d+)(%d%d%d)", "%1 %2")
   until grouped == 0
   return text
 end
@@ -65,6 +66,13 @@ local function hazardous(name)
   return prototype.spoil_to_trigger_result ~= nil
 end
 
+-- Rohstoffe mit festem Grundwert (Asteroidenbrocken, Eier, Samen) entstehen zwar auch
+-- in Rezepten, bestellt wird aber nur, was eine Fabrik herstellt
+local function raw(name)
+  local source = values.source("item", name)
+  return source == "base" or source == "auto"
+end
+
 -- Was die Force schon herstellen kann und einen Wert hat
 local function candidates(force, taken)
   local list, seen = {}, {}
@@ -73,7 +81,7 @@ local function candidates(force, taken)
       for _, product in pairs(recipe.products) do
         local item = product.name
         if product.type == "item" and not seen[item] and not taken[item]
-          and item ~= contracts.CHEST and values.is_selectable(item) and not hazardous(item) then
+          and item ~= contracts.CHEST and values.is_selectable(item) and not hazardous(item) and not raw(item) then
           seen[item] = true
           list[#list + 1] = item
         end
@@ -82,6 +90,8 @@ local function candidates(force, taken)
   end
   return list
 end
+-- Der Markt fragt nach denselben Items
+market.candidates = candidates
 
 -- Größe wächst mit dem Forschungsstand: früh ein paar hundert grüne Schaltkreise,
 -- spät Verarbeitungseinheiten im Hunderterpack

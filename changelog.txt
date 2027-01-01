@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.34.0
+Date: 2027-01-01
+  Features:
+    - Market: exchanging a lot of one item lowers its price, at most to half (mod setting). It recovers
+      by half every 10 minutes. The price is shown next to the exchange slot.
+    - Demand: five items at a time bring 50 % more when exchanged (mod setting) and change every 15
+      minutes. Most of them are items your factory already makes. Click one to put all of it into the
+      exchange slot.
+    - Space Age is no longer required, the mod also runs with the base game alone.
+  Changes:
+    - The winning field flashes after a hit, jackpot messages are golden.
+    - Contracts only ask for manufactured goods, no longer for asteroid chunks and other raw materials.
+  Graphics:
+    - New contract chest with brass frame and coin, new technology icons and thumbnail.
+  Bugfixes:
+    - The window no longer changes its width when items are put into the exchange slot.
+---------------------------------------------------------------------------------------------------
 Version: 0.33.1
 Date: 2026-10-25
   Bugfixes:

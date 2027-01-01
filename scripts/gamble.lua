@@ -12,6 +12,7 @@
 -- im Fenster als Slots angezeigt, die sich wie Vanilla-Slots bedienen lassen.
 
 local values = require("scripts.values")
+local market = require("scripts.market")
 local reel = require("scripts.reel")
 
 local gamble = {}
@@ -93,6 +94,7 @@ function gamble.init()
   storage.players = storage.players or {}
   storage.rng = storage.rng or game.create_random_generator()
   storage.spins = storage.spins or {}
+  storage.flashes = storage.flashes or {}
   storage.jackpot = storage.jackpot or { amount = gamble.JACKPOT_SEED }
   for player_index, data in pairs(storage.players) do
     migrate(player_index, data)
@@ -297,37 +299,39 @@ local function exchange_put(data, source, amount)
 end
 gamble.exchange_put = exchange_put
 
--- Was der Wechsel-Slot gerade einbringt: coins, problem. problem ist nil,
--- "empty", "no-value" oder "equipment".
-function gamble.exchange_offer(data)
+-- Was der Wechsel-Slot gerade einbringt: coins, problem, added. problem ist nil,
+-- "empty", "no-value" oder "equipment". added: wie stark der Verkauf den Markt füllt.
+function gamble.exchange_offer(data, force)
   local first, _, stacks = gamble.exchange_content(data)
   if not first then
     return nil, "empty"
   end
-  local coins = 0
+  local total = 0
   for _, stack in ipairs(stacks) do
     if has_equipment(stack) then
       return nil, "equipment"
     end
     local value = values.is_selectable(stack.name)
-      and values.coins(stack.name, stack.quality.name, stack.count, stack.spoil_percent)
+      and values.stack(stack.name, stack.quality.name, stack.count, stack.spoil_percent)
     if not value or value <= 0 then
       return nil, "no-value"
     end
-    coins = coins + value
+    total = total + value
   end
-  return coins, nil
+  local coins, added = market.quote(force, first.name, total)
+  return coins, nil, added
 end
 
 -- Wechselt den ganzen Wechsel-Slot ein. Gibt die gutgeschriebenen Coins zurück.
 -- Das Eingewechselte bleibt unverändert als data.undo_inventory liegen, damit
 -- Rückgängig genau diese Items zurückgibt - mit ihrer Frische, die dort weiterläuft
 -- wie überall sonst. Das nächste Einwechseln ersetzt es.
-function gamble.exchange(data)
-  local coins = gamble.exchange_offer(data)
+function gamble.exchange(data, force)
+  local coins, _, added = gamble.exchange_offer(data, force)
   if not coins then
     return nil
   end
+  data.undo_sale = market.sell(force, gamble.exchange_content(data).name, added)
   if data.undo_inventory and data.undo_inventory.valid then
     data.undo_inventory.destroy()
   end
@@ -378,6 +382,8 @@ function gamble.undo_exchange(player, data)
   end
   data.undo_inventory = nil
   data.undo_coins = nil
+  market.undo(data.undo_sale)
+  data.undo_sale = nil
   data.coins = (data.coins or 0) - coins
   local stats = gamble.stats(data)
   stats.exchanged = (stats.exchanged or 0) - coins
@@ -492,6 +498,22 @@ function gamble.click_exchange(player, data, event)
   end
 end
 
+-- Alle Items dieser Sorte aus dem Inventar in den Wechsel-Slot (Strg-Klick im
+-- Inventar). quality nil: die erste Qualität, die im Inventar liegt.
+function gamble.exchange_all(player, data, name, quality)
+  local inventory = player.get_main_inventory()
+  if not inventory then
+    return
+  end
+  for i = 1, #inventory do
+    local stack = inventory[i]
+    if stack.valid_for_read and stack.name == name and (not quality or stack.quality.name == quality) then
+      quality = stack.quality.name
+      exchange_put(data, stack)
+    end
+  end
+end
+
 -- Klick auf einen Slot des eigenen Inventars im Fenster, wie im Spiel:
 --   Links:        aufnehmen (der Slot wird mit der Hand markiert), ablegen, tauschen
 --   Rechts:       halben Stack aufnehmen / ein Item ablegen
@@ -511,13 +533,7 @@ function gamble.click_inventory(player, data, index, event)
       return
     end
     if event.control then
-      local name, quality = slot.name, slot.quality.name
-      for i = 1, #inventory do
-        local stack = inventory[i]
-        if stack.valid_for_read and stack.name == name and stack.quality.name == quality then
-          exchange_put(data, stack)
-        end
-      end
+      gamble.exchange_all(player, data, slot.name, slot.quality.name)
     else
       exchange_put(data, slot, right and math.ceil(slot.count / 2) or nil)
     end
@@ -928,6 +944,7 @@ function gamble.remove_player(player_index)
   end
   storage.players[player_index] = nil
   storage.spins[player_index] = nil
+  storage.flashes[player_index] = nil
   if storage.autospins then
     storage.autospins[player_index] = nil
   end

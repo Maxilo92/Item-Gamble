@@ -46,8 +46,10 @@ data:extend({
   {
     type = "technology",
     name = "item-gamble-luck",
-    icon = "__item-gamble__/graphics/technology/item-gamble-luck.png",
-    icon_size = 256,
+    icons = {
+      { icon = "__item-gamble__/graphics/technology/item-gamble.png", icon_size = 256 },
+      { icon = "__item-gamble__/graphics/technology/constant-luck.png", icon_size = 128, scale = 0.5, shift = { 50, 50 }, floating = true },
+    },
     effects = {
       { type = "nothing", effect_description = { "technology-effect.item-gamble-luck" }, use_icon_overlay_constant = false },
     },
@@ -69,26 +71,23 @@ data:extend({
   },
 })
 
--- Auftragskiste: eine Stahlkiste in Gold. Was darin liegt und ein offener Auftrag
+-- Auftragskiste: eine Stahlkiste mit Messingrahmen und Münze. Was darin liegt und ein offener Auftrag
 -- verlangt, wird abgeholt und dem Erbauer in Coins bezahlt.
 local CHEST = "item-gamble-contract-chest"
-local COIN_ICON = { icon = "__base__/graphics/icons/coin.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
-local TINT = { r = 1, g = 0.82, b = 0.45 }
+local ICON = "__item-gamble__/graphics/icons/contract-chest.png"
 
 local chest = table.deepcopy(data.raw.container["steel-chest"])
 chest.name = CHEST
 chest.minable.result = CHEST
-chest.icon = nil
-chest.icons = { { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = TINT }, COIN_ICON }
-chest.picture.layers[1].tint = TINT
+chest.icon = ICON
+chest.picture.layers[1].filename = "__item-gamble__/graphics/entity/contract-chest.png"
 chest.next_upgrade = nil
 chest.corpse = "steel-chest-remnants"
 
 local item = table.deepcopy(data.raw.item["steel-chest"])
 item.name = CHEST
 item.place_result = CHEST
-item.icon = nil
-item.icons = chest.icons
+item.icon = ICON
 item.order = "a[items]-c[steel-chest]-z[contract]"
 
 data:extend({
